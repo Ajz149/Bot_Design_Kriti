@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+venv/
+.venv/
+
+# Runtime outputs & test captures
+dashboard_log.txt
+cap_*.jpg
+test_*.jpg
+test_frame.jpg
+
+# Arduino / PlatformIO
+build/
+.pio/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
