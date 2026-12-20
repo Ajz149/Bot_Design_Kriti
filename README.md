@@ -105,3 +105,8 @@ python3 app.py
 - **Full Technical Report:** [2613_BotDesignChallenge_Documentation.pdf](./Documentation_Deliverables/2613_BotDesignChallenge_Documentation.pdf)
 - **Dependency Reference:** [2613_BotDesignChallenge_Dependencies.pdf](./Code_and_Media/2613_BotDesignChallenge_Dependencies.pdf)
 - **Demo Video & External Links:** [2613_BotDesignChallenge_Links.pdf](./Code_and_Media/2613_BotDesignChallenge_Links.pdf)
+
+### Implementation vs. Report Notes
+- Both `app.py` and `camera_pipeline.py` default to port **`8080`** for the Socket.IO operator dashboard (the competition report PDF references `5000` in an earlier draft).
+- `2613_BotDesignChallenge_Arduino.ino` sets the lost-line counter limit to `f < 160` (`~3.2 s` at `20 ms`/step), vs. `75` noted in the report table.
+- The shipped Raspberry Pi inference script in `robotvision-main/` is [recognize_mobilenet.py](./Software_Deliverables/2613_BotDesignChallenge_Codebase/robotvision-main/recognize_mobilenet.py) (updated from earlier CLIP notes in the nested README).

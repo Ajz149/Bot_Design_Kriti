@@ -1,116 +1,66 @@
-# Kriti 2026 - Keus Bot Vision Pipeline
+# Kriti 2026 — Keus Bot Vision Pipeline (MobileNetV3 Edition)
 
-A multi-model image recognition pipeline built for the Kriti 2026 robotics competition. The system detects and classifies objects placed on A4 sheets, including vehicles, pets, furniture, brand logos, smart switches, faces, QR codes, and number plates.
+Onboard multi-model image recognition and live streaming pipeline for the Raspberry Pi 5, built for the **Kriti 2026 Bot Design Challenge** (Team 2613). It captures frames via `rpicam-vid`, selects the sharpest frame from a rolling buffer, crops A4 sheets via contour/perspective detection, classifies target items, and streams live frames and results to a Flask-SocketIO dashboard.
 
 ## Pipeline Architecture
 
+```text
+Frame Selection (Laplacian variance)
+  → A4 Sheet Detection & Perspective Warp
+  → Image Number OCR
+  → YOLOv8-nano Detection (vehicles, pets, furniture, parcels)
+  → MobileNetV3-Small Embedding Match (logos, smart switches — 576-d)
+  → Face Recognition (dlib / face_recognition encodings)
+  → QR Code Decode (pyzbar)
+  → Number Plate OCR
+  → Merge & Stream Results (:8080)
 ```
-Frame Selection (sharpness) → A4 Detection → Number OCR (PaddleOCR)
-→ YOLO Detection (vehicles, pets, furniture)
-→ Embedding Match (logos, switches)
-→ Face Recognition (known faces)
-→ QR Decode (pyzbar)
-→ Number Plate OCR (PaddleOCR)
-→ Merge Results
-```
 
-## Two Variants
+## Key Files
 
-### `recognize_mobilenet.py` — MobileNetV3 Edition
-- Uses **MobileNetV3-Small** (torchvision) for embedding-based logo/switch matching
-- 576-dimensional embeddings
-- Requires a pre-built reference database (`db/`) via `--build-db`
-- Lighter and faster — better suited for Raspberry Pi
+- `recognize_mobilenet.py` — Multi-model inference pipeline (YOLOv8n + MobileNetV3-Small + `face_recognition` + `pyzbar` + OCR) and `--build-db` database builder.
+- `camera_pipeline.py` — `rpicam-vid` MJPEG reader, temporal A4 stability tracker, background inference worker, and Socket.IO client streaming to `http://127.0.0.1:8080`.
+- `app.py` — Flask-SocketIO web server (`0.0.0.0:8080`) powering the live operator dashboard (`dashboard/`) and logging detections to `dashboard_log.txt`.
+- `start_rpi.sh` — Setup, headless run, stream, image test, and camera check helper script for Raspberry Pi OS.
+- `db/` — Pre-built reference embeddings (`embeddings.pkl`, `face_encodings.pkl`).
+- `yolov8n.pt` — YOLOv8-nano weights.
 
-### `recognize_clip.py` — CLIP Edition
-- Uses **CLIP ViT-B/32** (open_clip) for both zero-shot classification and embedding matching
-- 512-dimensional embeddings
-- **Zero-shot capability**: can identify logos (Apple, Tesla, Maybach, Keus), smart switches, and parcels **without** a reference database
-- Also supports database matching (`db_clip/`) for improved accuracy
-- Larger model — better accuracy but slower inference
-
-### Shared Components (identical in both)
-- **YOLOv8-nano**: Object detection (vehicles, pets, furniture, persons)
-- **PaddleOCR**: Image number reading and number plate OCR
-- **face_recognition**: Identifies Henry Cavill, Keanu Reeves, Roger Federer
-- **pyzbar**: QR code decoding
-- **A4 sheet detection**: Perspective correction via contour detection
-- **Frame selector**: Picks the sharpest frame from a rolling buffer (camera mode)
-
-## Installation
+## Installation (Raspberry Pi)
 
 ```bash
-# System dependency for QR decoding
-sudo apt-get install -y libzbar0
-
-# Python dependencies
-pip install -r requirements.txt
+chmod +x start_rpi.sh
+./start_rpi.sh setup
 ```
 
-> **Note:** `open_clip_torch` is only required for `recognize_clip.py`. If you only use `recognize_mobilenet.py`, you can skip it.
+Or manually:
+
+```bash
+sudo apt-get install -y libzbar0
+pip install -r requirements.txt
+pip install -r dashboard/requirements.txt
+```
 
 ## Usage
 
-### Build the reference database
-
+### 1. Start the Operator Dashboard (`:8080`)
 ```bash
-# MobileNet version
-python recognize_mobilenet.py --build-db --dataset ./dataset
-
-# CLIP version
-python recognize_clip.py --build-db --dataset ./dataset
+python3 app.py
 ```
 
-### Recognize a single image
-
+### 2. Run the Camera Pipeline
 ```bash
-python recognize_clip.py --image photo.jpg
-python recognize_mobilenet.py --image photo.jpg
+# Headless auto-trigger + live dashboard stream
+./start_rpi.sh stream
+
+# Or directly via camera_pipeline.py
+python3 camera_pipeline.py --auto --stream --headless --db-dir ./db
+python3 camera_pipeline.py --manual    # SPACE to capture
+python3 camera_pipeline.py --test      # A4 contour detection test only
 ```
 
-### Test on a folder of images
-
+### 3. Single-Image / Folder Inference
 ```bash
-python recognize_clip.py --test-folder ./test/
-python recognize_mobilenet.py --test-folder ./test/
-```
-
-### Live camera modes
-
-```bash
-# Manual capture — press SPACE to recognize, Q to quit
-python recognize_clip.py --camera
-
-# Auto mode — continuously recognizes the sharpest frame
-python recognize_clip.py --camera-auto
-```
-
-## Dataset Structure
-
-The `--build-db` command expects a dataset organized as:
-
-```
-dataset/
-├── Faces/
-│   ├── Henry_Cavill/
-│   ├── Keanu_Reeves/
-│   └── Roger_Federer/
-├── Logos/
-│   ├── Apple/
-│   ├── Keus/
-│   ├── Maybach/
-│   └── Tesla/
-├── Parcel_box/
-└── Switches/
-    └── Smart_Console/
-```
-
-## Output Format
-
-```
-Image Number: 42
-Category: Brand logo
-Content: Apple
-Inference: 850ms
-A4 detected: True | Sharpness: 120.3
+python3 recognize_mobilenet.py --image photo.jpg
+python3 recognize_mobilenet.py --test-folder ./test/
+python3 recognize_mobilenet.py --build-db --dataset ./dataset
 ```
